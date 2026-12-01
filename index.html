@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memórias de futuro</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* palco escuro; o conteudo e o video ocupam a tela, textos por cima como no visor */
+  --noite: #07060a;
+  --barro: #1b130f;
+  --ouro: #f0a81c;
+  --marfim: #f4ecdc;
+  --cinza: #a89f92;
+  --brasa: #c8431f;
+  --titulo: "Archivo", "Arial Black", "Helvetica Neue", sans-serif;
+  --texto: "Atkinson Hyperlegible", "Segoe UI", Roboto, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--noite); color: var(--marfim); font-family: var(--texto); overflow: hidden; }
+#palco { position: relative; height: 100%; width: 100%; overflow: hidden; }
+#ceu, #filme { position: absolute; inset: 0; width: 100%; height: 100%; }
+#filme { object-fit: contain; background: transparent; opacity: 0; transition: opacity 1.2s ease; }
+#filme.visivel { opacity: 1; }
+.tela { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 20px; padding: 24px 16px; text-align: center; opacity: 0; pointer-events: none; transition: opacity .9s ease; }
+.tela.ativa { opacity: 1; pointer-events: auto; }
+h1, h2, .frase { font-family: var(--titulo); font-stretch: 112%; text-transform: uppercase; letter-spacing: .02em; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(2rem, 9vw, 4.6rem); line-height: .95; color: var(--ouro); text-shadow: 0 0 34px rgba(240,168,28,.35); }
+h1 span { display: block; color: var(--brasa); font-size: .62em; margin-top: .18em; }
+.frase { font-size: clamp(1.15rem, 4.6vw, 2.2rem); line-height: 1.12; max-width: 22ch; }
+.sub { color: var(--ouro); font-weight: 700; font-size: clamp(1rem, 3.4vw, 1.35rem); margin: 0; max-width: 34ch; }
+.nota { color: var(--cinza); font-size: .95rem; margin: 0; max-width: 46ch; }
+button { font: inherit; color: inherit; cursor: pointer; }
+.botao { background: var(--ouro); color: #1a1205; border: 0; border-radius: 999px; padding: 14px 30px; font-family: var(--titulo);
+  font-stretch: 112%; text-transform: uppercase; letter-spacing: .04em; font-size: 1.05rem; }
+.botao:focus-visible, .pessoa:focus-visible, .canto:focus-visible { outline: 3px solid var(--marfim); outline-offset: 3px; }
+#menu { justify-content: flex-start; overflow-y: auto; padding-top: max(24px, 5vh); }
+#pessoas { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 14px; width: min(100%, 860px); margin: 6px 0 20px; }
+.pessoa { background: var(--barro); border: 1px solid rgba(240,168,28,.28); border-radius: 14px; padding: 10px 10px 14px; display: flex;
+  flex-direction: column; align-items: center; gap: 10px; min-width: 0; transition: transform .2s ease, border-color .2s ease; }
+.pessoa:hover { transform: translateY(-3px); border-color: var(--ouro); }
+.pessoa img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; background: #000; }
+.pessoa b { font-family: var(--titulo); font-stretch: 112%; text-transform: uppercase; font-size: .92rem; letter-spacing: .04em; overflow-wrap: anywhere; }
+.pessoa.ouvida { opacity: .5; }
+.pessoa.ouvida b::after { content: " · ouvida"; color: var(--cinza); font-family: var(--texto); font-weight: 400; text-transform: none; letter-spacing: 0; }
+#ficha h2 { font-size: clamp(1.5rem, 6vw, 2.6rem); padding-bottom: 12px; border-bottom: 2px solid var(--cinza); }
+#ficha p { margin: 0; max-width: 62ch; font-size: clamp(1rem, 2.9vw, 1.2rem); line-height: 1.5; font-weight: 700; }
+#barra { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; gap: 12px; padding: 12px 16px;
+  opacity: 0; pointer-events: none; transition: opacity .5s ease; background: linear-gradient(transparent, rgba(0,0,0,.72)); }
+#barra.ativa { opacity: 1; pointer-events: auto; }
+.canto { background: rgba(7,6,10,.7); border: 1px solid rgba(244,236,220,.4); border-radius: 999px; padding: 10px 18px; font-size: .95rem; }
+#erro { color: var(--brasa); min-height: 1.2em; }
+@media (prefers-reduced-motion: reduce) { .tela, #filme, .pessoa { transition: none; } }
+</style>
+</head>
+<body>
+<div id="palco">
+  <canvas id="ceu" aria-hidden="true"></canvas>
+  <video id="filme" playsinline preload="metadata"></video>
+
+  <section class="tela ativa" id="inicio">
+    <h1>Memórias <span>de futuro</span></h1>
+    <p class="sub">Cinco artistas respondem a uma pergunta sobre um futuro que não aconteceu.</p>
+    <button class="botao" id="comecar" type="button">Começar com som</button>
+    <p class="nota">Versão para navegador da experiência em realidade mista do Quest 3S. Use fones, se puder.</p>
+    <p id="erro" role="status"></p>
+  </section>
+
+  <section class="tela" id="menu" aria-label="Escolha uma pessoa">
+    <p class="frase">Toda memória é uma semente.</p>
+    <p class="sub">Escolha um nome e ouça um futuro nascer.</p>
+    <div id="pessoas"></div>
+  </section>
+
+  <section class="tela" id="ficha" aria-live="polite">
+    <h2 id="fichaNome"></h2>
+    <p id="fichaBio"></p>
+  </section>
+
+  <section class="tela" id="pergunta" aria-live="polite">
+    <p class="frase">O que você lembra do futuro</p>
+    <p class="sub">em que a diáspora forçada não aconteceu?</p>
+  </section>
+
+  <section class="tela" id="fim" aria-live="polite">
+    <p class="frase">O que eles lembraram agora também é seu.</p>
+    <p class="sub">Leve adiante.</p>
+  </section>
+
+  <div id="barra">
+    <button class="canto" id="pausa" type="button">Pausar</button>
+    <button class="canto" id="voltar" type="button">Voltar aos nomes</button>
+  </div>
+</div>
+
+<script>
+const PESSOAS = [
+  { id: "sarara", nome: "Sarará", bio: "Fotógrafo, videomaker, educador social e B-Boy de São Bernardo do Campo. Dança breaking desde 2005 e fotografa a cena hip-hop desde 2012. Cofundador da produtora Union Break, venceu o prêmio de Melhor Fotografia Latino-Americana de Breaking em 2017 e leva a exposição “Breaking e Suas Expressões: Corpos Periféricos em Movimento” pelo ABC." },
+  { id: "pixote", nome: "Pixote", bio: "Grafiteiro, muralista e arte-educador de Diadema, com mais de duas décadas de grafite, pintura e gravura. Pintou o painel “Coração Magoado”, no Jardim Ruyce, e levou sua arte à Holanda em homenagem à arte indígena. Ensina na Fábrica de Cultura." },
+  { id: "adriana", nome: "Adriana Paixão", bio: "Atriz, cientista social, arte-educadora e pesquisadora. Cofundadora da Capulanas Cia de Arte Negra, grupo de mulheres negras da zona sul de São Paulo. Pesquisa a teatralidade negra e feminina na “Teatlântica” e faz doutorado em Antropologia Social na USP." },
+  { id: "lu", nome: "Lu Afrobreak", bio: "B-girl e educadora social da AfroBreak Crew, de Diadema. Compete em batalhas de breaking desde 2009, atua como jurada e conduz rodas de conversa sobre o breaking e sua chegada às Olimpíadas." },
+  { id: "ife", nome: "Ifé", bio: "Escritora, pedagoga, artista, educadora social e gestora cultural, com atuação em Diadema. Gerente da Fábrica de Cultura de Diadema, pesquisa desde 2013 a relação entre arte, educação e enfrentamento ao racismo estrutural e se define como pretagoga. Participou da coletânea Pretos em Conto – Volume II, indicada ao Jabuti 2022, e dos coletivos DiadeNega e Posse Hausa. “Porque se a gente não se narra, a gente é narrado.”" }
+];
+const T_FICHA = 11000, T_PERGUNTA = 5500, T_FIM = 7000;
+const $ = (id) => document.getElementById(id);
+const filme = $("filme"), barra = $("barra");
+const ouvidas = new Set();
+let espera = null, emFala = false;
+
+function tela(id) {
+  document.querySelectorAll(".tela").forEach((t) => t.classList.toggle("ativa", t.id === id));
+}
+function depois(ms, f) { clearTimeout(espera); espera = setTimeout(f, ms); }
+function parar() {
+  clearTimeout(espera); emFala = false;
+  filme.pause(); filme.classList.remove("visivel"); barra.classList.remove("ativa");
+}
+function toca(arquivo, aoFim) {
+  filme.src = "media/" + arquivo;
+  filme.onended = aoFim;
+  filme.onerror = () => { $("erro").textContent = "Não consegui abrir " + arquivo + "."; menu(); };
+  filme.classList.add("visivel");
+  const p = filme.play();
+  if (p && p.catch) p.catch(() => { $("pausa").textContent = "Tocar"; });
+}
+function menu() {
+  parar();
+  document.querySelectorAll(".pessoa").forEach((b) => b.classList.toggle("ouvida", ouvidas.has(b.dataset.id)));
+  tela("menu");
+}
+function abertura() {
+  tela("");
+  barra.classList.add("ativa"); $("pausa").textContent = "Pausar"; $("voltar").textContent = "Pular a abertura";
+  toca("abertura.mp4", menu);
+}
+function escolhe(p) {
+  parar();
+  $("fichaNome").textContent = p.nome; $("fichaBio").textContent = p.bio;
+  tela("ficha");
+  depois(T_FICHA, () => {
+    tela("pergunta");
+    depois(T_PERGUNTA, () => {
+      tela(""); emFala = true;
+      barra.classList.add("ativa"); $("pausa").textContent = "Pausar"; $("voltar").textContent = "Voltar aos nomes";
+      toca("fala_" + p.id + ".mp4", () => {
+        ouvidas.add(p.id); parar(); tela("fim"); depois(T_FIM, menu);
+      });
+    });
+  });
+}
+
+const lista = $("pessoas");
+PESSOAS.forEach((p) => {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "pessoa"; b.dataset.id = p.id;
+  const im = document.createElement("img");
+  im.src = "media/retrato_" + p.id + ".jpg"; im.alt = ""; im.loading = "lazy";
+  const n = document.createElement("b"); n.textContent = p.nome;
+  b.append(im, n); b.addEventListener("click", () => escolhe(p)); lista.append(b);
+});
+$("comecar").addEventListener("click", abertura);
+$("voltar").addEventListener("click", menu);
+$("pausa").addEventListener("click", () => {
+  if (filme.paused) { filme.play().catch(() => {}); $("pausa").textContent = "Pausar"; }
+  else { filme.pause(); $("pausa").textContent = "Tocar"; }
+});
+
+/* ceu: os simbolos da abertura viram pontos que cintilam, cada um no seu ritmo */
+const ceu = $("ceu"), ctx = ceu.getContext("2d");
+const CORES = ["#f0a81c", "#c8431f", "#f4ecdc", "#2f9e62", "#3a56b8"];
+let estrelas = [];
+function monta() {
+  const r = window.devicePixelRatio || 1;
+  ceu.width = ceu.clientWidth * r; ceu.height = ceu.clientHeight * r;
+  const n = Math.round(ceu.clientWidth * ceu.clientHeight / 9000);
+  estrelas = Array.from({ length: n }, (_, i) => ({
+    x: Math.random() * ceu.width, y: Math.random() * ceu.height, s: (0.8 + Math.random() * 2.4) * r,
+    f: 0.22 + Math.random() * 0.55, a: Math.random() * 6.28, c: CORES[i % CORES.length], cruz: Math.random() < 0.3
+  }));
+}
+const calmo = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+function pinta(ms) {
+  const t = ms / 1000;
+  ctx.clearRect(0, 0, ceu.width, ceu.height);
+  for (const e of estrelas) {
+    const s1 = 0.5 + 0.5 * Math.sin(6.283 * e.f * t + e.a), s2 = 0.5 + 0.5 * Math.sin(6.283 * e.f * 2.7 * t + e.a * 1.9);
+    ctx.globalAlpha = calmo ? 0.6 : 0.15 + 0.85 * s1 * s1 * (0.55 + 0.45 * s2);
+    ctx.fillStyle = e.c;
+    if (e.cruz) { ctx.fillRect(e.x - e.s * 1.6, e.y - e.s * 0.3, e.s * 3.2, e.s * 0.6); ctx.fillRect(e.x - e.s * 0.3, e.y - e.s * 1.6, e.s * 0.6, e.s * 3.2); }
+    else { ctx.beginPath(); ctx.arc(e.x, e.y, e.s, 0, 6.283); ctx.fill(); }
+  }
+  if (!calmo) requestAnimationFrame(pinta);
+}
+monta(); requestAnimationFrame(pinta);
+window.addEventListener("resize", () => { monta(); if (calmo) requestAnimationFrame(pinta); });
+</script>
+</body>
+</html>
