@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Memórias de futuro · realidade aumentada</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root { --noite:#07060a; --barro:#1b130f; --ouro:#f0a81c; --marfim:#f4ecdc; --cinza:#a89f92; --brasa:#c8431f;
+  --titulo:"Archivo","Arial Black","Helvetica Neue",sans-serif; --texto:"Atkinson Hyperlegible","Segoe UI",Roboto,sans-serif; color-scheme:dark; }
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html, body { height:100%; margin:0; overscroll-behavior:none; }
+body { background:var(--noite); color:var(--marfim); font-family:var(--texto); overflow:hidden; touch-action:none; }
+#palco { position:fixed; inset:0; overflow:hidden; }
+#camera, #cena, #abertura { position:absolute; inset:0; width:100%; height:100%; }
+#camera { object-fit:cover; opacity:0; transition:opacity 1s ease; }
+#camera.ligada { opacity:1; }
+#abertura { object-fit:contain; background:#000; display:none; }
+#abertura.visivel { display:block; }
+#veu { position:absolute; inset:0; background:rgba(7,6,10,.62); opacity:0; transition:opacity .8s ease; pointer-events:none; }
+#veu.ativo { opacity:1; }
+.tela { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px;
+  padding:20px max(16px, env(safe-area-inset-right)) 20px max(16px, env(safe-area-inset-left)); text-align:center; opacity:0; pointer-events:none; transition:opacity .8s ease; }
+.tela.ativa { opacity:1; pointer-events:auto; }
+h1, h2, .frase { font-family:var(--titulo); font-stretch:112%; text-transform:uppercase; letter-spacing:.02em; margin:0; text-wrap:balance; }
+h1 { font-size:clamp(1.8rem, 8vw, 4.2rem); line-height:.95; color:var(--ouro); text-shadow:0 0 34px rgba(240,168,28,.35); }
+h1 span { display:block; color:var(--brasa); font-size:.62em; margin-top:.18em; }
+.frase { font-size:clamp(1.1rem, 4.4vw, 2.1rem); line-height:1.12; max-width:24ch; text-shadow:0 2px 14px #000; }
+.sub { color:var(--ouro); font-weight:700; font-size:clamp(.95rem, 3vw, 1.3rem); margin:0; max-width:36ch; text-shadow:0 2px 10px #000; }
+.nota { color:var(--cinza); font-size:.9rem; margin:0; max-width:48ch; }
+button { font:inherit; color:inherit; cursor:pointer; touch-action:manipulation; }
+.botao { background:var(--ouro); color:#1a1205; border:0; border-radius:999px; padding:13px 28px; font-family:var(--titulo); font-stretch:112%;
+  text-transform:uppercase; letter-spacing:.04em; font-size:1rem; }
+.botao:focus-visible, .pessoa:focus-visible, .canto:focus-visible { outline:3px solid var(--marfim); outline-offset:3px; }
+#menu { justify-content:flex-start; overflow-y:auto; touch-action:pan-y; padding-top:max(16px, 4vh); }
+#pessoas { display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:10px; width:min(100%, 880px); margin:4px 0 16px; }
+@media (orientation:portrait) { #pessoas { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+.pessoa { background:rgba(27,19,15,.86); border:1px solid rgba(240,168,28,.3); border-radius:14px; padding:8px 8px 10px; display:flex; flex-direction:column; align-items:center; gap:8px; min-width:0; }
+.pessoa img { width:100%; aspect-ratio:1; object-fit:cover; border-radius:10px; background:#000; }
+.pessoa b { font-family:var(--titulo); font-stretch:112%; text-transform:uppercase; font-size:.8rem; letter-spacing:.04em; overflow-wrap:anywhere; }
+.pessoa.ouvida { opacity:.55; }
+#ficha h2 { font-size:clamp(1.4rem, 5vw, 2.4rem); padding-bottom:10px; border-bottom:2px solid var(--cinza); }
+#ficha p { margin:0; max-width:64ch; font-size:clamp(.95rem, 2.6vw, 1.15rem); line-height:1.45; font-weight:700; text-shadow:0 2px 10px #000; }
+#barra { position:absolute; left:0; right:0; bottom:0; display:flex; justify-content:space-between; gap:10px;
+  padding:10px max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  opacity:0; pointer-events:none; transition:opacity .5s ease; background:linear-gradient(transparent, rgba(0,0,0,.6)); }
+#barra.ativa { opacity:1; pointer-events:auto; }
+.canto { background:rgba(7,6,10,.7); border:1px solid rgba(244,236,220,.4); border-radius:999px; padding:9px 16px; font-size:.9rem; }
+#dica { position:absolute; top:max(12px, env(safe-area-inset-top)); left:50%; transform:translateX(-50%); background:rgba(7,6,10,.7); border-radius:999px;
+  padding:8px 16px; font-size:.9rem; opacity:0; transition:opacity .6s ease; pointer-events:none; white-space:nowrap; }
+#dica.ativa { opacity:1; }
+#vira { position:absolute; inset:0; z-index:9; background:var(--noite); display:none; flex-direction:column; align-items:center; justify-content:center; gap:18px; padding:24px; text-align:center; }
+#vira svg { width:96px; height:96px; animation:gira 2.4s ease-in-out infinite; }
+@keyframes gira { 0%, 25% { transform:rotate(0); } 60%, 100% { transform:rotate(-90deg); } }
+@media (orientation:portrait) and (pointer:coarse) { body.pede-deitado #vira { display:flex; } }
+#erro { color:var(--brasa); min-height:1.2em; margin:0; }
+@media (prefers-reduced-motion:reduce) { .tela, #camera, #veu { transition:none; } #vira svg { animation:none; } }
+</style>
+</head>
+<body>
+<div id="palco">
+  <video id="camera" playsinline muted autoplay></video>
+  <canvas id="cena" aria-hidden="true"></canvas>
+  <div id="veu"></div>
+  <video id="abertura" playsinline preload="none"></video>
+
+  <section class="tela ativa" id="inicio">
+    <h1>Memórias <span>de futuro</span></h1>
+    <p class="sub">Cinco artistas respondem a uma pergunta sobre um futuro que não aconteceu.</p>
+    <button class="botao" id="comecar" type="button">Começar</button>
+    <p class="nota">Realidade aumentada no navegador: o site pede a câmera e o movimento do celular para colocar cada artista no lugar onde você está. Nada é gravado nem enviado. Use fones, se puder.</p>
+    <p id="erro" role="status"></p>
+  </section>
+
+  <section class="tela" id="menu" aria-label="Escolha uma pessoa">
+    <p class="frase">Toda memória é uma semente.</p>
+    <p class="sub">Escolha um nome e ouça um futuro nascer.</p>
+    <div id="pessoas"></div>
+  </section>
+
+  <section class="tela" id="ficha" aria-live="polite"><h2 id="fichaNome"></h2><p id="fichaBio"></p></section>
+  <section class="tela" id="pergunta" aria-live="polite">
+    <p class="frase">O que você lembra do futuro</p><p class="sub">em que a diáspora forçada não aconteceu?</p>
+  </section>
+  <section class="tela" id="fim" aria-live="polite">
+    <p class="frase">O que eles lembraram agora também é seu.</p><p class="sub">Leve adiante.</p>
+  </section>
+
+  <div id="dica">Mova o celular para olhar em volta</div>
+  <div id="barra">
+    <button class="canto" id="pausa" type="button">Pausar</button>
+    <button class="canto" id="centro" type="button">Trazer para a frente</button>
+    <button class="canto" id="voltar" type="button">Voltar aos nomes</button>
+  </div>
+  <div id="vira" role="status">
+    <svg viewBox="0 0 96 96" fill="none" stroke="#f0a81c" stroke-width="5" stroke-linejoin="round"><rect x="30" y="12" width="36" height="72" rx="7"/><path d="M44 74h8" stroke-linecap="round"/></svg>
+    <p class="frase">Vire o celular de lado</p>
+    <p class="nota">A experiência foi feita para a tela deitada.</p>
+  </div>
+</div>
+<video id="fala" playsinline preload="none" style="display:none"></video>
+<script src="ar.js"></script>
+</body>
+</html>
