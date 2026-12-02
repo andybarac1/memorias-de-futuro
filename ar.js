@@ -11,7 +11,8 @@ const PESSOAS = [
 ];
 const T_FICHA = 11000, T_PERGUNTA = 5500, T_FIM = 7000;
 const OPAC_FUNDO = 0.6, FADE_FUNDO = 3.0, GIRO = 0.6 * Math.PI / 180;      // como no visor
-const ARTISTA = { az: 0, el: -17.2, w: 44.4, h: 55.4 };                           // enquadramento da gravacao, em graus
+/* gravado com a camera na altura dos olhos do artista e nivelada: o horizonte da cena passa pelos olhos dele */
+const ARTISTA = { az: 0, tx: 0.383, y0: -1.066, y1: 0.256 };                           // enquadramento da gravacao, em graus
 const RAD = Math.PI / 180;
 const $ = (id) => document.getElementById(id);
 const camera = $("camera"), cena = $("cena"), fala = $("fala"), barra = $("barra"), veu = $("veu"), dica = $("dica");
@@ -128,11 +129,11 @@ function ajusta() {
   return [tv * w / h, tv];
 }
 function quad(q, tex, alfa, verde, tan, uvr, cor) {
-  const a = q.az * RAD, e = q.el * RAD, c = [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)], r = [Math.cos(a), 0, Math.sin(a)];
+  const plano = q.tx !== undefined, a = q.az * RAD, e = plano ? 0 : q.el * RAD, c = [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)], r = [Math.cos(a), 0, Math.sin(a)];
   const u = [r[1] * c[2] - r[2] * c[1], r[2] * c[0] - r[0] * c[2], r[0] * c[1] - r[1] * c[0]];
-  const hw = Math.tan(q.w * RAD / 2), hh = Math.tan(q.h * RAD / 2), v = [];
+  const hw = plano ? q.tx : Math.tan(q.w * RAD / 2), hh = plano ? (q.y1 - q.y0) / 2 : Math.tan(q.h * RAD / 2), oy = plano ? (q.y1 + q.y0) / 2 : 0, v = [];
   for (const [sx, sy, s, t] of [[-1, 1, 0, 0], [1, 1, 1, 0], [-1, -1, 0, 1], [1, -1, 1, 1]]) {
-    const p = [c[0] + r[0] * hw * sx + u[0] * hh * sy, c[1] + r[1] * hw * sx + u[1] * hh * sy, c[2] + r[2] * hw * sx + u[2] * hh * sy];
+    const k = hh * sy + oy, p = [c[0] + r[0] * hw * sx + u[0] * k, c[1] + r[1] * hw * sx + u[1] * k, c[2] + r[2] * hw * sx + u[2] * k];
     v.push(R[0] * p[0] + R[1] * p[1] + R[2] * p[2], R[3] * p[0] + R[4] * p[1] + R[5] * p[2], R[6] * p[0] + R[7] * p[1] + R[8] * p[2], s, t);
   }
   gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.DYNAMIC_DRAW);
@@ -225,7 +226,7 @@ function tocaAbertura() {
 }
 function escolhe(p) {
   parar(); atual = p; somAlvo = 0;
-  fala.src = "media/ar/fala_" + p.id + ".mp4?v=93"; fala.load();
+  fala.src = "media/ar/fala_" + p.id + ".mp4?v=95"; fala.load();
   const d = fala.play();                        // o toque libera o som; a fala comeca depois da pergunta
   if (d && d.then) d.then(() => { if (!emCena) { fala.pause(); fala.currentTime = 0; } }).catch(() => {});
   const dd = DADOS[p.id]; dd.fundos.slice(0, 1).forEach((f) => imagem(f.img, true));
