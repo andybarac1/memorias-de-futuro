@@ -54,6 +54,9 @@ button { font:inherit; color:inherit; cursor:pointer; touch-action:manipulation;
 #vira svg { width:96px; height:96px; animation:gira 2.4s ease-in-out infinite; }
 @keyframes gira { 0%, 25% { transform:rotate(0); } 60%, 100% { transform:rotate(-90deg); } }
 @media (orientation:portrait) and (pointer:coarse) { body.pede-deitado #vira { display:flex; } }
+#logo { width:min(84vw, 560px); height:auto; filter:drop-shadow(0 0 26px rgba(240,168,28,.28)); }
+.opcao { display:flex; align-items:center; gap:10px; font-size:1rem; padding:8px 14px; border:1px solid rgba(244,236,220,.35); border-radius:999px; background:rgba(7,6,10,.5); }
+.opcao input { width:20px; height:20px; accent-color:var(--ouro); margin:0; }
 #erro { color:var(--brasa); min-height:1.2em; margin:0; }
 @media (prefers-reduced-motion:reduce) { .tela, #camera, #veu { transition:none; } #vira svg { animation:none; } }
 </style>
@@ -63,12 +66,12 @@ button { font:inherit; color:inherit; cursor:pointer; touch-action:manipulation;
   <video id="camera" playsinline muted autoplay></video>
   <canvas id="cena" aria-hidden="true"></canvas>
   <div id="veu"></div>
-  <video id="abertura" playsinline preload="none"></video>
 
   <section class="tela ativa" id="inicio">
-    <h1>Memórias <span>de futuro</span></h1>
+    <img id="logo" src="media/ar/logo.webp" alt="Memórias de futuro" width="1000" height="444">
     <p class="sub">Cinco artistas respondem a uma pergunta sobre um futuro que não aconteceu.</p>
     <button class="botao" id="comecar" type="button">Começar</button>
+    <label class="opcao" id="opCheia"><input type="checkbox" id="cheia" checked> Tela inteira</label>
     <p class="nota">Realidade aumentada no navegador: o site pede a câmera e o movimento do celular para colocar cada artista no lugar onde você está. Nada é gravado nem enviado. Use fones, se puder.</p>
     <p id="erro" role="status"></p>
   </section>
@@ -93,13 +96,8 @@ button { font:inherit; color:inherit; cursor:pointer; touch-action:manipulation;
     <button class="canto" id="centro" type="button">Trazer para a frente</button>
     <button class="canto" id="voltar" type="button">Voltar aos nomes</button>
   </div>
-  <div id="vira" role="status">
-    <svg viewBox="0 0 96 96" fill="none" stroke="#f0a81c" stroke-width="5" stroke-linejoin="round"><rect x="30" y="12" width="36" height="72" rx="7"/><path d="M44 74h8" stroke-linecap="round"/></svg>
-    <p class="frase">Vire o celular de lado</p>
-    <p class="nota">A experiência foi feita para a tela deitada.</p>
-  </div>
 </div>
 <video id="fala" playsinline preload="none" style="display:none"></video>
-<script src="ar.js"></script>
+<script src="ar.js?v=93"></script>
 </body>
 </html>

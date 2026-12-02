@@ -11,13 +11,21 @@ const PESSOAS = [
 ];
 const T_FICHA = 11000, T_PERGUNTA = 5500, T_FIM = 7000;
 const OPAC_FUNDO = 0.6, FADE_FUNDO = 3.0, GIRO = 0.6 * Math.PI / 180;      // como no visor
-const ARTISTA = { az: 0, el: -5.84, w: 26.26, h: 29.4 };                    // enquadramento da gravacao, em graus
+const ARTISTA = { az: 0, el: -17.2, w: 44.4, h: 55.4 };                           // enquadramento da gravacao, em graus
 const RAD = Math.PI / 180;
 const $ = (id) => document.getElementById(id);
-const camera = $("camera"), cena = $("cena"), fala = $("fala"), abertura = $("abertura"), barra = $("barra"), veu = $("veu"), dica = $("dica");
+const camera = $("camera"), cena = $("cena"), fala = $("fala"), barra = $("barra"), veu = $("veu"), dica = $("dica");
 fala.style.cssText = "position:absolute;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none";
 const ouvidas = new Set();
 let DADOS = null, espera = null, atual = null, emCena = false;
+/* abertura em 360: adinkras cintilando em volta, logo a frente, musica */
+const musica = new Audio("media/ar/abertura.m4a"); musica.preload = "none";
+const PALETA = [[0.94, 0.66, 0.11], [0.78, 0.26, 0.12], [0.96, 0.93, 0.86], [0.18, 0.62, 0.38], [0.23, 0.34, 0.72]];
+let rnd = 93; const sorte = () => { rnd = (rnd * 1664525 + 1013904223) >>> 0; return rnd / 4294967296; };
+const SIMBOLOS = Array.from({ length: 84 }, (_, i) => ({ az: sorte() * 360, el: -28 + sorte() * 78, s: 3 + sorte() * 5, k: i % 16, cor: PALETA[i % 5],
+  d: (sorte() - 0.5) * 1.6, f: 0.15 + sorte() * 0.5, p: sorte() * 6.28 }));
+const LOGO = { az: 0, el: 6, w: 27, h: 27 / 2.2523 };
+let ceu = 0, ceuAlvo = 0, abIni = -1, somAlvo = 0;
 
 /* ---------- orientacao ---------- */
 let R = [1, 0, 0, 0, 1, 0, 0, 0, 1];           // camera -> cena, por colunas
@@ -86,10 +94,10 @@ if (gl) {
     " vec2 uv = vec2(lon / 6.2831853 + 0.5, 0.5 - asin(clamp(d.y, -1.0, 1.0)) / 3.1415927);" +
     " gl_FragColor = vec4(texture2D(uT, uv).rgb * uAlfa, uAlfa); }");
   pQuad = prog("attribute vec3 a; attribute vec2 b; varying vec2 uv; uniform vec2 uTan; void main(){ uv = b; gl_Position = vec4(a.x / uTan.x, a.y / uTan.y, 0.0, -a.z); }",
-    "precision mediump float; varying vec2 uv; uniform sampler2D uT; uniform float uAlfa, uVerde;" +
-    "void main(){ vec4 c = texture2D(uT, uv); float a = c.a;" +
+    "precision mediump float; varying vec2 uv; uniform sampler2D uT; uniform float uAlfa, uVerde; uniform vec4 uUV; uniform vec3 uCor;" +
+    "void main(){ vec4 c = texture2D(uT, uv * uUV.zw + uUV.xy); float a = c.a; c.rgb *= uCor;" +
     " if (uVerde > 0.5) { float k = c.g - max(c.r, c.b); a = 1.0 - smoothstep(0.07, 0.22, k); c.g = min(c.g, max(c.r, c.b) + 0.04);" +
-    "   vec2 e = smoothstep(vec2(0.0), vec2(0.012), uv) * smoothstep(vec2(0.0), vec2(0.012), 1.0 - uv); a *= e.x * e.y * smoothstep(0.0, 0.10, 1.0 - uv.y); }" +
+    "   vec2 e = smoothstep(vec2(0.0), vec2(0.012), uv) * smoothstep(vec2(0.0), vec2(0.012), 1.0 - uv); a *= e.x * e.y * smoothstep(0.0, 0.02, 1.0 - uv.y); }" +
     " a *= uAlfa; gl_FragColor = vec4(c.rgb * a, a); }");
   buf = gl.createBuffer();
   tVideo = textura();
@@ -119,7 +127,7 @@ function ajusta() {
   const deitado = w >= h, tv = Math.tan((deitado ? 21 : 33) * RAD);          // campo de visao parecido com o da camera do celular
   return [tv * w / h, tv];
 }
-function quad(q, tex, alfa, verde, tan) {
+function quad(q, tex, alfa, verde, tan, uvr, cor) {
   const a = q.az * RAD, e = q.el * RAD, c = [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)], r = [Math.cos(a), 0, Math.sin(a)];
   const u = [r[1] * c[2] - r[2] * c[1], r[2] * c[0] - r[0] * c[2], r[0] * c[1] - r[1] * c[0]];
   const hw = Math.tan(q.w * RAD / 2), hh = Math.tan(q.h * RAD / 2), v = [];
@@ -132,6 +140,8 @@ function quad(q, tex, alfa, verde, tan) {
   gl.enableVertexAttribArray(la); gl.vertexAttribPointer(la, 3, gl.FLOAT, false, 20, 0);
   gl.enableVertexAttribArray(lb); gl.vertexAttribPointer(lb, 2, gl.FLOAT, false, 20, 12);
   gl.uniform2f(gl.getUniformLocation(pQuad, "uTan"), tan[0], tan[1]);
+  const U = uvr || [0, 0, 1, 1], K = cor || [1, 1, 1];
+  gl.uniform4f(gl.getUniformLocation(pQuad, "uUV"), U[0], U[1], U[2], U[3]); gl.uniform3f(gl.getUniformLocation(pQuad, "uCor"), K[0], K[1], K[2]);
   gl.uniform1f(gl.getUniformLocation(pQuad, "uAlfa"), alfa); gl.uniform1f(gl.getUniformLocation(pQuad, "uVerde"), verde ? 1 : 0);
   gl.bindTexture(gl.TEXTURE_2D, tex); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 }
@@ -148,6 +158,19 @@ function desenha() {
   if (!gl) return;
   const tan = ajusta();
   gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+  ceu += (ceuAlvo - ceu) * 0.04; musica.volume = Math.max(0, Math.min(1, musica.volume + Math.sign(somAlvo - musica.volume) * 0.012));
+  if (somAlvo === 0 && musica.volume < 0.02 && !musica.paused) musica.pause();
+  if (ceu > 0.01) {
+    const ts = performance.now() / 1000, at = imagem("adinkra.webp", false); gl.useProgram(pQuad);
+    if (at.ok) for (const k of SIMBOLOS) {
+      const br = 0.5 + 0.5 * Math.sin(6.283 * k.f * ts + k.p);
+      quad({ az: k.az + k.d * ts, el: k.el + 1.5 * Math.sin(0.3 * ts + k.p), w: k.s, h: k.s }, at.t, ceu * (0.2 + 0.8 * br * br), false, tan, [(k.k % 4) / 4, Math.floor(k.k / 4) / 4, 0.25, 0.25], k.cor);
+    }
+    if (abIni >= 0) {
+      const ta = ts - abIni, lg = imagem("logo.webp", false), al = Math.max(0, Math.min(1, (ta - 3) / 2.5, (17 - ta) / 2));
+      if (lg.ok && al > 0) quad(LOGO, lg.t, al, false, tan);
+    }
+  }
   if (!emCena || !atual) return;
   const d = DADOS[atual.id], t = fala.currentTime - d.lead, fimV = isFinite(fala.duration) ? fala.duration : 1e9;
   const geral = Math.min(1, (performance.now() - entrada) / 1500, Math.max(0, (fimV - fala.currentTime) / 1.2));
@@ -184,23 +207,25 @@ function desenha() {
 function tela(id) { document.querySelectorAll(".tela").forEach((t) => t.classList.toggle("ativa", t.id === id)); veu.classList.toggle("ativo", id === "menu" || id === "ficha" || id === "pergunta" || id === "fim"); }
 function depois(ms, f) { clearTimeout(espera); espera = setTimeout(f, ms); }
 function parar() {
-  clearTimeout(espera); emCena = false; fala.pause(); abertura.pause(); abertura.classList.remove("visivel");
+  clearTimeout(espera); emCena = false; fala.pause(); abIni = -1;
   barra.classList.remove("ativa"); dica.classList.remove("ativa");
 }
 function menu() {
-  parar(); atual = null;
+  parar(); atual = null; ceuAlvo = 0.55;
   document.querySelectorAll(".pessoa").forEach((b) => b.classList.toggle("ouvida", ouvidas.has(b.dataset.id)));
   tela("menu");
 }
 function tocaAbertura() {
-  tela(""); abertura.src = "media/abertura.mp4"; abertura.classList.add("visivel");
-  barra.classList.add("ativa"); $("pausa").textContent = "Pausar"; $("voltar").textContent = "Pular a abertura"; $("centro").style.display = "none";
-  abertura.onended = menu; abertura.onerror = menu;
-  const p = abertura.play(); if (p && p.catch) p.catch(menu);
+  tela(""); pedeCentro = true; yaw = 0; pitch = 0; if (!temGiro) semGiro();
+  ceu = 0; ceuAlvo = 1; abIni = performance.now() / 1000; imagem("adinkra.webp", false); imagem("logo.webp", false);
+  musica.currentTime = 0; musica.volume = 0.9; somAlvo = 0.9; const p = musica.play(); if (p && p.catch) p.catch(() => {});
+  barra.classList.add("ativa"); $("pausa").style.display = "none"; $("centro").style.display = "none"; $("voltar").textContent = "Pular a abertura";
+  dica.textContent = temGiro ? "Mova o celular para olhar em volta" : "Arraste para olhar em volta"; dica.classList.add("ativa"); setTimeout(() => dica.classList.remove("ativa"), 6000);
+  depois(19000, menu);
 }
 function escolhe(p) {
-  parar(); atual = p;
-  fala.src = "media/ar/fala_" + p.id + ".mp4"; fala.load();
+  parar(); atual = p; somAlvo = 0;
+  fala.src = "media/ar/fala_" + p.id + ".mp4?v=93"; fala.load();
   const d = fala.play();                        // o toque libera o som; a fala comeca depois da pergunta
   if (d && d.then) d.then(() => { if (!emCena) { fala.pause(); fala.currentTime = 0; } }).catch(() => {});
   const dd = DADOS[p.id]; dd.fundos.slice(0, 1).forEach((f) => imagem(f.img, true));
@@ -208,9 +233,9 @@ function escolhe(p) {
   depois(T_FICHA, () => {
     tela("pergunta");
     depois(T_PERGUNTA, () => {
-      tela(""); pedeCentro = true; yaw = 0; pitch = 0; if (!temGiro) semGiro();
+      tela(""); pedeCentro = true; yaw = 0; pitch = 0; if (!temGiro) semGiro(); ceuAlvo = 0;
       emCena = true; entrada = performance.now(); fala.currentTime = 0;
-      barra.classList.add("ativa"); $("pausa").textContent = "Pausar"; $("voltar").textContent = "Voltar aos nomes"; $("centro").style.display = "";
+      barra.classList.add("ativa"); $("pausa").style.display = ""; $("pausa").textContent = "Pausar"; $("voltar").textContent = "Voltar aos nomes"; $("centro").style.display = "";
       dica.textContent = temGiro ? "Mova o celular para olhar em volta" : "Arraste para olhar em volta"; dica.classList.add("ativa"); setTimeout(() => dica.classList.remove("ativa"), 6000);
       fala.onended = () => { ouvidas.add(p.id); parar(); tela("fim"); depois(T_FIM, menu); };
       fala.onerror = () => { $("erro").textContent = "Não consegui abrir a fala."; menu(); };
@@ -220,6 +245,7 @@ function escolhe(p) {
 }
 async function comecar() {
   $("comecar").disabled = true; $("erro").textContent = "";
+  if ($("cheia").checked && document.documentElement.requestFullscreen) { try { await document.documentElement.requestFullscreen({ navigationUI: "hide" }); } catch (e) { /* segue na janela */ } }
   try {                                          // iOS so entrega o movimento depois de um toque
     if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === "function") await DeviceOrientationEvent.requestPermission();
   } catch (e) { /* segue sem giroscopio */ }
@@ -230,7 +256,6 @@ async function comecar() {
   } catch (e) { $("erro").textContent = "Sem acesso à câmera: a experiência segue sobre fundo escuro."; }
   try { if (!DADOS) DADOS = await (await fetch("media/ar/dados.json")).json(); }
   catch (e) { $("erro").textContent = "Não consegui carregar os dados. Verifique a conexão e tente de novo."; $("comecar").disabled = false; return; }
-  document.body.classList.add("pede-deitado");
   tocaAbertura();
 }
 const lista = $("pessoas");
@@ -244,9 +269,10 @@ $("comecar").addEventListener("click", comecar);
 $("voltar").addEventListener("click", menu);
 $("centro").addEventListener("click", () => { pedeCentro = true; yaw = 0; pitch = 0; if (!temGiro) semGiro(); });
 $("pausa").addEventListener("click", () => {
-  const v = abertura.classList.contains("visivel") ? abertura : fala;
+  const v = fala;
   if (v.paused) { v.play().catch(() => {}); $("pausa").textContent = "Pausar"; } else { v.pause(); $("pausa").textContent = "Tocar"; }
 });
 document.addEventListener("visibilitychange", () => { if (document.hidden && emCena && !fala.paused) { fala.pause(); $("pausa").textContent = "Tocar"; } });
+if (!document.documentElement.requestFullscreen) $("opCheia").style.display = "none";
 if (!gl) $("erro").textContent = "Este navegador não tem WebGL; use a versão clássica.";
 requestAnimationFrame(desenha);
