@@ -263,7 +263,7 @@ function desenha() {
 function tela(id) { document.querySelectorAll(".tela").forEach((t) => t.classList.toggle("ativa", t.id === id)); veu.classList.toggle("ativo", id === "menu" || id === "ficha" || id === "pergunta" || id === "fim"); }
 function depois(ms, f) { clearTimeout(espera); espera = setTimeout(f, ms); }
 function parar() {
-  clearTimeout(espera); emCena = false; fala.pause(); abIni = -1; legAtual = -2; legenda.textContent = ""; legenda.classList.remove("ativa");
+  clearTimeout(espera); emCena = false; $("setas").classList.remove("ativa"); fala.pause(); abIni = -1; legAtual = -2; legenda.textContent = ""; legenda.classList.remove("ativa");
   barra.classList.remove("ativa"); dica.classList.remove("ativa");
 }
 function menu() {
@@ -275,7 +275,7 @@ function tocaAbertura() {
   tela(""); pedeCentro = true; yaw = 0; pitch = 0; if (!temGiro) semGiro();
   ceu = 0; ceuAlvo = 1; abIni = performance.now() / 1000; sinIni = abIni; sinapses.currentTime = 0; { const q = sinapses.play(); if (q && q.catch) q.catch(() => {}); } imagem("adinkra.webp", false); imagem("logo.webp", false);
   musica.currentTime = 0; musica.volume = 0.9; somAlvo = 0.9; const p = musica.play(); if (p && p.catch) p.catch(() => {});
-  barra.classList.add("ativa"); $("pausa").style.display = "none"; $("centro").style.display = "none"; $("voltar").textContent = "Pular a abertura";
+  barra.classList.add("ativa"); $("pausa").style.display = "none"; $("centro").style.display = "none"; document.body.classList.add("abrindo"); rot("voltar", "pular");
   dica.textContent = temGiro ? "Mova o celular para olhar em volta" : "Arraste para olhar em volta"; dica.classList.add("ativa"); setTimeout(() => dica.classList.remove("ativa"), 6000);
   depois(19000, menu);
 }
@@ -292,11 +292,11 @@ function escolhe(p) {
     depois(T_PERGUNTA, () => {
       tela(""); pedeCentro = true; yaw = 0; pitch = 0; if (!temGiro) semGiro(); ceuAlvo = 0; sinIni = -1; sinapses.pause(); zoomToque = 1; som2Alvo = 0;
       emCena = true; entrada = performance.now(); fala.currentTime = 0;
-      barra.classList.add("ativa"); $("pausa").style.display = ""; $("pausa").textContent = "Pausar"; $("voltar").textContent = "Voltar aos nomes"; $("centro").style.display = "";
+      barra.classList.add("ativa"); $("pausa").style.display = ""; document.body.classList.remove("abrindo"); mostraSetas(); rot("pausa", "pausar"); rot("voltar", "voltar"); $("centro").style.display = "";
       dica.textContent = "Arraste para girar · dois dedos para aproximar"; dica.classList.add("ativa"); setTimeout(() => dica.classList.remove("ativa"), 6000);
       fala.onended = () => { ouvidas.add(p.id); parar(); tela("fim"); som2Alvo = 0.8; { const q3 = trilha2.play(); if (q3 && q3.catch) q3.catch(() => {}); } depois(T_FIM, () => { som2Alvo = 0; menu(); }); };
       fala.onerror = () => { $("erro").textContent = "Não consegui abrir a fala."; menu(); };
-      const q = fala.play(); if (q && q.catch) q.catch(() => { $("pausa").textContent = "Tocar"; });
+      const q = fala.play(); if (q && q.catch) q.catch(() => { rot("pausa", "tocar"); });
     });
   });
 }
@@ -317,6 +317,46 @@ async function comecar() {
   catch (e) { $("erro").textContent = "Não consegui carregar os dados. Verifique a conexão e tente de novo."; $("comecar").disabled = false; return; }
   tocaAbertura();
 }
+/* r107: controles como player de streaming (icones + linha de andamento) */
+const ICONE = {
+  pausar: ["Pausar", "M6 4h4v16H6zM14 4h4v16h-4z"],
+  tocar: ["Tocar", "M7 4l13 8-13 8z"],
+  voltar: ["Voltar aos nomes", "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"],
+  pular: ["Pular a abertura", "M5 4l10 8-10 8zM17 4h3v16h-3z"],
+  legSim: ["Legendas ligadas", "M3 5h18v14H3zM5 7v10h14V7zM7 13h4v2H7zM13 13h4v2h-4zM7 10h10v1.6H7z"],
+  legNao: ["Legendas desligadas", "M3 5h18v14H3zM5 7v10h14V7zM7 13h4v2H7zM13 13h4v2h-4zM7 10h10v1.6H7z"],
+  centro: ["Trazer para a frente", "M11 2h2v3.1a7 7 0 0 1 5.9 5.9H22v2h-3.1a7 7 0 0 1-5.9 5.9V22h-2v-3.1A7 7 0 0 1 5.1 13H2v-2h3.1A7 7 0 0 1 11 5.1zM12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"],
+  menos10: ["Voltar 10 segundos", "M12 5V1L6 6l6 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"],
+  mais10: ["Avançar 10 segundos", "M12 5V1l6 5-6 5V7a6 6 0 1 0 6 6h2a8 8 0 1 1-8-8z"],
+};
+function rot(id, tipo) {
+  const b = $(id), [nome, d] = ICONE[tipo];
+  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="' + d + '"/></svg>';
+  b.setAttribute("aria-label", nome); b.title = nome; b.classList.toggle("apagado", tipo === "legNao");
+}
+rot("pausa", "pausar"); rot("voltar", "voltar"); rot("legBotao", "legSim"); rot("centro", "centro"); rot("menos10", "menos10"); rot("mais10", "mais10");
+const linha = $("linha"); let arrastando = false;
+const mmss = (s) => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+function pinta(fr) { linha.style.setProperty("--p", (fr * 100).toFixed(2) + "%"); }
+function vaiPara(seg) {
+  if (!isFinite(fala.duration)) return;
+  fala.currentTime = Math.min(Math.max(0, seg), fala.duration - 0.3); legAtual = -2; entrada = performance.now() - 2000;
+}
+linha.addEventListener("pointerdown", () => { arrastando = true; });
+linha.addEventListener("input", () => { arrastando = true; const fr = linha.value / 1000; pinta(fr); if (isFinite(fala.duration)) $("tAgora").textContent = mmss(fr * fala.duration); });
+linha.addEventListener("change", () => { vaiPara(linha.value / 1000 * (fala.duration || 0)); arrastando = false; });
+["pointerup", "pointercancel"].forEach((e) => linha.addEventListener(e, () => { setTimeout(() => { arrastando = false; }, 60); }));
+$("menos10").addEventListener("click", () => vaiPara(fala.currentTime - 10));
+$("mais10").addEventListener("click", () => vaiPara(fala.currentTime + 10));
+setInterval(() => {
+  if (!emCena || arrastando || !isFinite(fala.duration) || !fala.duration) return;
+  const fr = fala.currentTime / fala.duration; linha.value = Math.round(fr * 1000); pinta(fr);
+  $("tAgora").textContent = mmss(fala.currentTime); $("tTotal").textContent = mmss(fala.duration);
+}, 200);
+/* r107b: setas de "arraste para olhar em volta" */
+const setas = $("setas"); let setasFim = null;
+function mostraSetas() { setas.classList.add("ativa"); clearTimeout(setasFim); setasFim = setTimeout(() => setas.classList.remove("ativa"), 12000); }
+cena.addEventListener("pointermove", (e) => { if (e.buttons || e.pointerType === "touch") { if (setas.classList.contains("ativa")) { clearTimeout(setasFim); setasFim = setTimeout(() => setas.classList.remove("ativa"), 600); } } });
 const lista = $("pessoas");
 PESSOAS.forEach((p) => {
   const b = document.createElement("button"); b.type = "button"; b.className = "pessoa"; b.dataset.id = p.id;
@@ -326,13 +366,13 @@ PESSOAS.forEach((p) => {
 });
 $("comecar").addEventListener("click", comecar);
 $("voltar").addEventListener("click", menu);
-$("legBotao").addEventListener("click", () => { legOn = !legOn; $("legBotao").textContent = legOn ? "Legendas: sim" : "Legendas: não"; legAtual = -2; });
+$("legBotao").addEventListener("click", () => { legOn = !legOn; rot("legBotao", legOn ? "legSim" : "legNao"); legAtual = -2; });
 $("centro").addEventListener("click", () => { pedeCentro = true; yaw = 0; pitch = 0; zoomToque = 1; xMov = 0; vMov = 0; if (!temGiro) semGiro(); });
 $("pausa").addEventListener("click", () => {
   const v = fala;
-  if (v.paused) { v.play().catch(() => {}); $("pausa").textContent = "Pausar"; } else { v.pause(); $("pausa").textContent = "Tocar"; }
+  if (v.paused) { v.play().catch(() => {}); rot("pausa", "pausar"); } else { v.pause(); rot("pausa", "tocar"); }
 });
-document.addEventListener("visibilitychange", () => { if (document.hidden && emCena && !fala.paused) { fala.pause(); $("pausa").textContent = "Tocar"; } });
+document.addEventListener("visibilitychange", () => { if (document.hidden && emCena && !fala.paused) { fala.pause(); rot("pausa", "tocar"); } });
 if (!document.documentElement.requestFullscreen) $("opCheia").style.display = "none";
 if (!gl) $("erro").textContent = "Este navegador não tem WebGL; use a versão clássica.";
 requestAnimationFrame(desenha);
