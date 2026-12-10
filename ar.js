@@ -282,7 +282,7 @@ function tocaAbertura() {
 function escolhe(p) {
   parar(); atual = p; somAlvo = 0;
   trilha2.volume = 0; som2Alvo = 0.8; { const q2 = trilha2.play(); if (q2 && q2.catch) q2.catch(() => {}); }
-  fala.src = "media/ar/fala_" + p.id + ".mp4?v=113"; fala.load();
+  fala.src = "media/ar/fala_" + p.id + ".mp4?v=114"; fala.load();
   const d = fala.play();                        // o toque libera o som; a fala comeca depois da pergunta
   if (d && d.then) d.then(() => { if (!emCena) { fala.pause(); fala.currentTime = 0; } }).catch(() => {});
   const dd = DADOS[p.id]; dd.fundos.slice(0, 1).forEach((f) => imagem(f.img, true));
