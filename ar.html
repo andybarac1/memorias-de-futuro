@@ -57,6 +57,16 @@ button { font:inherit; color:inherit; cursor:pointer; touch-action:manipulation;
 #logo { width:min(84vw, 560px); height:auto; filter:drop-shadow(0 0 26px rgba(240,168,28,.28)); }
 .opcao { display:flex; align-items:center; gap:10px; font-size:1rem; padding:8px 14px; border:1px solid rgba(244,236,220,.35); border-radius:999px; background:rgba(7,6,10,.5); }
 .opcao input { width:20px; height:20px; accent-color:var(--ouro); margin:0; }
+.assina { margin:-6px 0 2px; font-family:var(--titulo); font-stretch:112%; text-transform:uppercase; letter-spacing:.32em; font-size:.95rem; color:var(--marfim); }
+.acoes { display:flex; flex-wrap:wrap; gap:12px; justify-content:center; align-items:center; }
+.botao.vazio { background:transparent; color:var(--ouro); border:1.5px solid var(--ouro); text-decoration:none; padding:11.5px 22px; font-size:.9rem; }
+.nota { font-size:.78rem; opacity:.75; }
+#camera { transform-origin:50% 50%; }
+#legenda { position:absolute; left:50%; bottom:max(64px, calc(env(safe-area-inset-bottom) + 64px)); transform:translateX(-50%); width:min(92vw, 720px); text-align:center;
+  font-weight:700; font-size:clamp(.95rem, 3.6vw, 1.25rem); line-height:1.3; color:#fff; text-shadow:0 0 6px #000, 0 2px 4px #000, 0 0 14px #000; opacity:0; transition:opacity .25s ease; pointer-events:none; text-wrap:balance; }
+#legenda.ativa { opacity:1; }
+#barra { flex-wrap:wrap; justify-content:center; }
+.canto { padding:8px 13px; font-size:.82rem; }
 #erro { color:var(--brasa); min-height:1.2em; margin:0; }
 @media (prefers-reduced-motion:reduce) { .tela, #camera, #veu { transition:none; } #vira svg { animation:none; } }
 </style>
@@ -69,9 +79,13 @@ button { font:inherit; color:inherit; cursor:pointer; touch-action:manipulation;
 
   <section class="tela ativa" id="inicio">
     <img id="logo" src="media/ar/logo.webp" alt="Memórias de futuro" width="1000" height="444">
-    <button class="botao" id="comecar" type="button">Começar</button>
+    <p class="assina">Andy Barac</p>
+    <div class="acoes">
+      <button class="botao" id="comecar" type="button">Começar</button>
+      <a class="botao vazio" href="https://github.com/andybarac1/memorias-de-futuro/releases/download/quest-apk/MemoriasDeFuturo-Quest3S.apk" download>Baixar para o Quest</a>
+    </div>
     <label class="opcao" id="opCheia"><input type="checkbox" id="cheia" checked> Tela inteira</label>
-    <p class="nota">Realidade aumentada no navegador: o site pede a câmera e o movimento do celular para colocar cada artista no lugar onde você está. Nada é gravado nem enviado. Use fones, se puder.</p>
+    <p class="nota">Usa a câmera e o movimento do celular; nada é gravado. O arquivo do Quest tem 1,1 GB.</p>
     <p id="erro" role="status"></p>
   </section>
 
@@ -89,14 +103,16 @@ button { font:inherit; color:inherit; cursor:pointer; touch-action:manipulation;
     <p class="frase">O que eles lembraram agora também é seu.</p><p class="sub">Leve adiante.</p>
   </section>
 
+  <div id="legenda" aria-live="off"></div>
   <div id="dica">Mova o celular para olhar em volta</div>
   <div id="barra">
     <button class="canto" id="pausa" type="button">Pausar</button>
     <button class="canto" id="centro" type="button">Trazer para a frente</button>
+    <button class="canto" id="legBotao" type="button">Legendas: sim</button>
     <button class="canto" id="voltar" type="button">Voltar aos nomes</button>
   </div>
 </div>
 <video id="fala" playsinline preload="none" style="display:none"></video>
-<script src="ar.js?v=95"></script>
+<script src="ar.js?v=103"></script>
 </body>
 </html>
