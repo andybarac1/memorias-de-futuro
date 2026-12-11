@@ -92,6 +92,10 @@ body.abrindo #andamento, body.abrindo #menos10, body.abrindo #mais10, body.abrin
 .sB { left:50%; bottom:max(178px, calc(env(safe-area-inset-bottom) + 178px)); transform:translateX(-50%) rotate(90deg); }
 @keyframes acena { 0%, 100% { transform:translateX(0); opacity:.55; } 50% { transform:translateX(7px); opacity:1; } }
 @media (prefers-reduced-motion:reduce) { .seta svg { animation:none; } }
+#barra.ativa { opacity:0; pointer-events:none; transition:opacity .45s ease; }
+#barra.ativa.visivel, body.abrindo #barra.ativa { opacity:1; pointer-events:auto; }
+#legenda { transition:opacity .25s ease, bottom .45s ease; }
+body:not(.com-barra) #legenda { bottom:max(26px, calc(env(safe-area-inset-bottom) + 26px)); }
 #erro { color:var(--brasa); min-height:1.2em; margin:0; }
 @media (prefers-reduced-motion:reduce) { .tela, #camera, #veu { transition:none; } #vira svg { animation:none; } }
 </style>
@@ -135,7 +139,6 @@ body.abrindo #andamento, body.abrindo #menos10, body.abrindo #mais10, body.abrin
     <div id="andamento">
       <span id="tAgora">0:00</span>
       <input id="linha" type="range" min="0" max="1000" value="0" step="1" aria-label="Andamento da fala">
-      <span id="tTotal">0:00</span>
     </div>
     <div id="controles">
       <button class="canto" id="voltar" type="button"></button>
@@ -148,6 +151,6 @@ body.abrindo #andamento, body.abrindo #menos10, body.abrindo #mais10, body.abrin
   </div>
 </div>
 <video id="fala" playsinline preload="none" style="display:none"></video>
-<script src="ar.js?v=115"></script>
+<script src="ar.js?v=118"></script>
 </body>
 </html>

@@ -92,8 +92,8 @@ let vMov = 0, xMov = 0, tMov = 0;
 function aoMover(e) {
   const a = e.acceleration; if (!a || a.z == null) return;
   const t = e.timeStamp / 1000, dt = tMov ? Math.min(0.05, t - tMov) : 0; tMov = t;
-  let f = -a.z; if (Math.abs(f) < 0.35) f = 0;
-  vMov = (vMov + f * dt) * 0.92; xMov = limita((xMov + vMov * dt) * 0.997, -0.05, 0.4); zoomMov = 1 + Math.max(0, xMov) * 1.75;
+  let f = -a.z; if (Math.abs(f) < 0.22) f = 0;
+  vMov = (vMov + f * dt) * 0.95; xMov = limita((xMov + vMov * dt) * 0.9994, -0.06, 0.5); zoomMov = 1 + Math.max(0, xMov) * 3.2;   // ~30 cm para a frente = 2x
 }
 
 /* ---------- WebGL ---------- */
@@ -110,11 +110,11 @@ function prog(vs, fs) {
 let pCeu, pQuad, pSin, buf, tVideo, tSin;
 if (gl) {
   pCeu = prog("attribute vec2 a; varying vec2 p; void main(){ p = a; gl_Position = vec4(a, 0.0, 1.0); }",
-    "precision highp float; varying vec2 p; uniform mat3 uR; uniform vec2 uTan; uniform float uGiro, uAlfa, uSome; uniform sampler2D uT;" +
+    "precision highp float; varying vec2 p; uniform mat3 uR; uniform vec2 uTan; uniform float uGiro, uAlfa, uSome, uSobe; uniform sampler2D uT;" +
     "float h(vec2 q){ return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }" +
     "float n(vec2 q){ vec2 i = floor(q), f = fract(q); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y); }" +
     "void main(){ vec3 d = uR * normalize(vec3(p * uTan, -1.0)); float lon = atan(d.x, -d.z) + uGiro;" +
-    " vec2 uv = vec2(lon / 6.2831853 + 0.5, 0.5 - asin(clamp(d.y, -1.0, 1.0)) / 3.1415927); vec3 c = texture2D(uT, uv).rgb;" +
+    " vec2 uv = vec2(lon / 6.2831853 + 0.5, clamp(0.5 - (asin(clamp(d.y, -1.0, 1.0)) - uSobe) / 3.1415927, 0.002, 0.998)); vec3 c = texture2D(uT, uv).rgb;" +
     " float m = n(uv * vec2(14.0, 7.0)) * 0.6 + n(uv * vec2(42.0, 21.0)) * 0.4;" +          // a memoria some em manchas, desbotando
     " float a = uAlfa * (1.0 - smoothstep(m * 0.9 + 0.02, m * 0.9 + 0.4, uSome * 1.3)) * (1.0 - smoothstep(0.85, 1.0, uSome));" +
     " float l = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(c, vec3(l) * 1.12 + 0.05, uSome * 0.85);" +
@@ -188,6 +188,19 @@ function interp(chaves, t) {
   }
   return chaves[chaves.length - 1][1];
 }
+const SOBE_CEU = 10;                              // graus: a imagem 360 sobe, o chao dela chega perto dos pes
+const SOMBRA = { az: 0, el: -25.4, w: 27, h: 6 };
+let _somb = null;
+function sombraTex() {
+  if (_somb) return _somb;
+  const w = 128, h = 32, px = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const dx = (x + 0.5 - w / 2) / (w / 2), dy = (y + 0.5 - h / 2) / (h / 2), r = Math.min(1, Math.hypot(dx, dy)), a = Math.pow(1 - r, 1.6);
+    px[(y * w + x) * 4 + 3] = Math.round(255 * a);
+  }
+  _somb = textura(false); gl.bindTexture(gl.TEXTURE_2D, _somb);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, px); return _somb;
+}
 let entrada = 0, legOn = true, legAtual = -2;
 const legenda = $("legenda");
 function poeLegenda(d, t) {
@@ -239,7 +252,7 @@ function desenha() {
     const dur = f.fim - f.ini, sobe = Math.min(SOBE_FUNDO, dur * 0.25), cai = f.ini + Math.max(sobe, dur * 0.5);
     const alfa = OPAC_FUNDO * geral * Math.min(1, (t - f.ini) / sobe), some = t <= cai ? 0 : (t - cai) / (f.fim - cai);
     gl.useProgram(pCeu); tela4(pCeu, tan);
-    gl.uniform1f(gl.getUniformLocation(pCeu, "uGiro"), (t - f.ini) * Math.max(GIRO, 6.2832 / dur)); gl.uniform1f(gl.getUniformLocation(pCeu, "uAlfa"), alfa); gl.uniform1f(gl.getUniformLocation(pCeu, "uSome"), some);
+    gl.uniform1f(gl.getUniformLocation(pCeu, "uGiro"), (t - f.ini) * Math.max(GIRO, 6.2832 / dur)); gl.uniform1f(gl.getUniformLocation(pCeu, "uAlfa"), alfa); gl.uniform1f(gl.getUniformLocation(pCeu, "uSome"), some); gl.uniform1f(gl.getUniformLocation(pCeu, "uSobe"), SOBE_CEU * RAD);
     gl.bindTexture(gl.TEXTURE_2D, o.t); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
   gl.useProgram(pQuad);
@@ -252,6 +265,8 @@ function desenha() {
     const lado = c.az >= 0 ? 1 : -1, w = c.w * 0.8, h = c.h * 0.8;
     quad({ az: lado * Math.min(40, 9 + w / 2), el: 13 + ((i * 7) % 3 - 1) * 6, w, h }, o.t, interp(c.op, t) * geral, false, tan);
   });
+  /* sombra de contato: prende o artista ao chao */
+  quad(SOMBRA, sombraTex(), 0.8 * geral, false, tan);
   /* artista */
   if (fala.readyState >= 2) {
     gl.bindTexture(gl.TEXTURE_2D, tVideo);
@@ -263,7 +278,7 @@ function desenha() {
 function tela(id) { document.querySelectorAll(".tela").forEach((t) => t.classList.toggle("ativa", t.id === id)); veu.classList.toggle("ativo", id === "menu" || id === "ficha" || id === "pergunta" || id === "fim"); }
 function depois(ms, f) { clearTimeout(espera); espera = setTimeout(f, ms); }
 function parar() {
-  clearTimeout(espera); emCena = false; $("setas").classList.remove("ativa"); fala.pause(); abIni = -1; legAtual = -2; legenda.textContent = ""; legenda.classList.remove("ativa");
+  clearTimeout(espera); emCena = false; clearTimeout(tBarra); barra.classList.remove("visivel"); document.body.classList.remove("com-barra"); $("setas").classList.remove("ativa"); fala.pause(); abIni = -1; legAtual = -2; legenda.textContent = ""; legenda.classList.remove("ativa");
   barra.classList.remove("ativa"); dica.classList.remove("ativa");
 }
 function menu() {
@@ -282,7 +297,7 @@ function tocaAbertura() {
 function escolhe(p) {
   parar(); atual = p; somAlvo = 0;
   trilha2.volume = 0; som2Alvo = 0.8; { const q2 = trilha2.play(); if (q2 && q2.catch) q2.catch(() => {}); }
-  fala.src = "media/ar/fala_" + p.id + ".mp4?v=115"; fala.load();
+  fala.src = "media/ar/fala_" + p.id + ".mp4?v=118"; fala.load();
   const d = fala.play();                        // o toque libera o som; a fala comeca depois da pergunta
   if (d && d.then) d.then(() => { if (!emCena) { fala.pause(); fala.currentTime = 0; } }).catch(() => {});
   const dd = DADOS[p.id]; dd.fundos.slice(0, 1).forEach((f) => imagem(f.img, true));
@@ -292,7 +307,7 @@ function escolhe(p) {
     depois(T_PERGUNTA, () => {
       tela(""); pedeCentro = true; yaw = 0; pitch = 0; if (!temGiro) semGiro(); ceuAlvo = 0; sinIni = -1; sinapses.pause(); zoomToque = 1; som2Alvo = 0;
       emCena = true; entrada = performance.now(); fala.currentTime = 0;
-      barra.classList.add("ativa"); $("pausa").style.display = ""; document.body.classList.remove("abrindo"); mostraSetas(); rot("pausa", "pausar"); rot("voltar", "voltar"); $("centro").style.display = "";
+      barra.classList.add("ativa"); $("pausa").style.display = ""; document.body.classList.remove("abrindo"); mostraSetas(); mostraBarra(4500); rot("pausa", "pausar"); rot("voltar", "voltar"); $("centro").style.display = "";
       dica.textContent = "Arraste para girar · dois dedos para aproximar"; dica.classList.add("ativa"); setTimeout(() => dica.classList.remove("ativa"), 6000);
       fala.onended = () => { ouvidas.add(p.id); parar(); tela("fim"); som2Alvo = 0.8; { const q3 = trilha2.play(); if (q3 && q3.catch) q3.catch(() => {}); } depois(T_FIM, () => { som2Alvo = 0; menu(); }); };
       fala.onerror = () => { $("erro").textContent = "Não consegui abrir a fala."; menu(); };
@@ -351,12 +366,26 @@ $("mais10").addEventListener("click", () => vaiPara(fala.currentTime + 10));
 setInterval(() => {
   if (!emCena || arrastando || !isFinite(fala.duration) || !fala.duration) return;
   const fr = fala.currentTime / fala.duration; linha.value = Math.round(fr * 1000); pinta(fr);
-  $("tAgora").textContent = mmss(fala.currentTime); $("tTotal").textContent = mmss(fala.duration);
+  $("tAgora").textContent = mmss(fala.currentTime);
 }, 200);
 /* r107b: setas de "arraste para olhar em volta" */
 const setas = $("setas"); let setasFim = null;
 function mostraSetas() { setas.classList.add("ativa"); clearTimeout(setasFim); setasFim = setTimeout(() => setas.classList.remove("ativa"), 12000); }
 cena.addEventListener("pointermove", (e) => { if (e.buttons || e.pointerType === "touch") { if (setas.classList.contains("ativa")) { clearTimeout(setasFim); setasFim = setTimeout(() => setas.classList.remove("ativa"), 600); } } });
+/* r117: a barra de controles aparece em fade ao tocar na cena e some sozinha */
+let tBarra = null, toque0 = null;
+function mostraBarra(ms) {
+  barra.classList.add("visivel"); document.body.classList.add("com-barra"); clearTimeout(tBarra);
+  tBarra = setTimeout(() => { if (arrastando || fala.paused) mostraBarra(ms); else escondeBarra(); }, ms || 3500);
+}
+function escondeBarra() { clearTimeout(tBarra); barra.classList.remove("visivel"); document.body.classList.remove("com-barra"); }
+cena.addEventListener("pointerdown", (e) => { toque0 = [e.clientX, e.clientY, performance.now()]; });
+cena.addEventListener("pointerup", (e) => {
+  if (!toque0 || !emCena) return;
+  const curto = Math.hypot(e.clientX - toque0[0], e.clientY - toque0[1]) < 10 && performance.now() - toque0[2] < 400; toque0 = null;
+  if (curto) { if (barra.classList.contains("visivel")) escondeBarra(); else mostraBarra(); }
+});
+["pointerdown", "input", "click"].forEach((ev) => barra.addEventListener(ev, () => { if (emCena) mostraBarra(); }));
 const lista = $("pessoas");
 PESSOAS.forEach((p) => {
   const b = document.createElement("button"); b.type = "button"; b.className = "pessoa"; b.dataset.id = p.id;
