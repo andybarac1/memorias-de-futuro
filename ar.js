@@ -10,7 +10,7 @@ const PESSOAS = [
   { id: "ife", nome: "Ifé", bio: "Escritora, pedagoga, artista, educadora social e gestora cultural, com atuação em Diadema. Gerente da Fábrica de Cultura de Diadema, pesquisa desde 2013 a relação entre arte, educação e enfrentamento ao racismo estrutural e se define como pretagoga. Participou da coletânea Pretos em Conto – Volume II, indicada ao Jabuti 2022, e dos coletivos DiadeNega e Posse Hausa. “Porque se a gente não se narra, a gente é narrado.”" }
 ];
 const T_FICHA = 11000, T_PERGUNTA = 5500, T_FIM = 10000;
-const OPAC_FUNDO = 1.0, SOBE_FUNDO = 5.0, GIRO = 1.0 * Math.PI / 180;      // como no visor
+const OPAC_FUNDO = 1.0, SOBE_FUNDO = 5.0, GIRO = 0.6 * Math.PI / 180;      // como no visor
 /* gravado com a camera na altura dos olhos do artista e nivelada: o horizonte da cena passa pelos olhos dele */
 const ARTISTA = { az: 0, tx: 0.364, y0: -0.647, y1: 0.647 };     // camera baixa (cintura) e nivelada: corpo inteiro no centro
 const RAD = Math.PI / 180;
@@ -71,7 +71,7 @@ function semGiro() {
 }
 const dedos = new Map(); let zoomToque = 1, zoomMov = 1, pinca0 = 0, zoom0 = 1;
 const limita = (v, a, b) => Math.max(a, Math.min(b, v));
-function zoomTotal() { return limita(zoomToque * zoomMov, 1, 3); }
+function zoomTotal() { return limita(zoomToque, 1, 2.5); }
 function distDedos() { const p = [...dedos.values()]; return Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]); }
 cena.addEventListener("pointerdown", (e) => { dedos.set(e.pointerId, [e.clientX, e.clientY]); if (dedos.size === 2) { pinca0 = distDedos(); zoom0 = zoomToque; } });
 const solta = (e) => { dedos.delete(e.pointerId); pinca0 = 0; };
@@ -252,7 +252,7 @@ function desenha() {
     const dur = f.fim - f.ini, sobe = Math.min(SOBE_FUNDO, dur * 0.25), cai = f.ini + Math.max(sobe, dur * 0.5);
     const alfa = OPAC_FUNDO * geral * Math.min(1, (t - f.ini) / sobe), some = t <= cai ? 0 : (t - cai) / (f.fim - cai);
     gl.useProgram(pCeu); tela4(pCeu, tan);
-    gl.uniform1f(gl.getUniformLocation(pCeu, "uGiro"), (t - f.ini) * Math.max(GIRO, 6.2832 / dur)); gl.uniform1f(gl.getUniformLocation(pCeu, "uAlfa"), alfa); gl.uniform1f(gl.getUniformLocation(pCeu, "uSome"), some); gl.uniform1f(gl.getUniformLocation(pCeu, "uSobe"), SOBE_CEU * RAD);
+    gl.uniform1f(gl.getUniformLocation(pCeu, "uGiro"), (t - f.ini) * GIRO); gl.uniform1f(gl.getUniformLocation(pCeu, "uAlfa"), alfa); gl.uniform1f(gl.getUniformLocation(pCeu, "uSome"), some); gl.uniform1f(gl.getUniformLocation(pCeu, "uSobe"), SOBE_CEU * RAD);
     gl.bindTexture(gl.TEXTURE_2D, o.t); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
   gl.useProgram(pQuad);
@@ -297,7 +297,7 @@ function tocaAbertura() {
 function escolhe(p) {
   parar(); atual = p; somAlvo = 0;
   trilha2.volume = 0; som2Alvo = 0.8; { const q2 = trilha2.play(); if (q2 && q2.catch) q2.catch(() => {}); }
-  fala.src = "media/ar/fala_" + p.id + ".mp4?v=121"; fala.load();
+  fala.src = "media/ar/fala_" + p.id + ".mp4?v=122"; fala.load();
   const d = fala.play();                        // o toque libera o som; a fala comeca depois da pergunta
   if (d && d.then) d.then(() => { if (!emCena) { fala.pause(); fala.currentTime = 0; } }).catch(() => {});
   const dd = DADOS[p.id]; dd.fundos.slice(0, 1).forEach((f) => imagem(f.img, true));
@@ -322,8 +322,7 @@ async function comecar() {
     if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === "function") await DeviceOrientationEvent.requestPermission();
   } catch (e) { /* segue sem giroscopio */ }
   window.addEventListener("deviceorientation", aoGirar);
-  try { if (window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === "function") await DeviceMotionEvent.requestPermission(); } catch (e) { /* segue sem */ }
-  window.addEventListener("devicemotion", aoMover);
+  /* r122: zoom por movimento desligado (dava enjoo); fica so a pinca */
   try {
     const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } } });
     camera.srcObject = s; await camera.play().catch(() => {}); camera.classList.add("ligada");
